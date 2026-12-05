@@ -41,7 +41,7 @@ snippets explained line by line. Written for C++ programmers new to Rust.
 | 10 | [Working with Lights](intermediate/10-lighting.md) | Point and directional lighting |
 | 11 | [Normal Mapping](intermediate/11-normals.md) | Surface detail from a texture |
 | 12 | [A Better Camera](intermediate/12-camera.md) | A free-flying, mouse-driven camera |
-| 13 | [High Dynamic Range Rendering](intermediate/13-hdr.md) | Bloom and tone mapping |
+| 13 | [High Dynamic Range Rendering](intermediate/13-hdr.md) | HDR target, tone mapping, skybox |
 
 ## Versions
 

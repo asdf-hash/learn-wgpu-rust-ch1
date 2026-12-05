@@ -4,542 +4,328 @@
 
 ## What this chapter adds
 
-In chapter 7 the instanced forest looked fine from the starting camera, but walk around
-it and objects in the back draw over objects in the front. The fix is one extra texture
-and two descriptor changes: a **depth buffer** that stores one depth value per pixel, a
-`depth_stencil` state on the render pipeline, and a depth attachment on the render pass.
-No shader code changes at all. When you are done, the trees occlude each other correctly
-from every angle, in any draw order.
+The 10×10 grid from chapter 7 renders its trees in the wrong order: trees at the back cover
+trees in front. You add a depth texture the same size as the surface, attach it to the
+render pass, and turn on depth testing in the pipeline. No shader changes.
 
 ## Before you start
 
-- **The surface configuration.** `State` stores a `wgpu::SurfaceConfiguration` with the
-  current `width`, `height` and `format`. The depth texture has to match the surface
-  texture's size, so this config is the source of truth for both.
-- **The render pipeline.** Chapter 3 built `RenderPipelineDescriptor`, including
-  `primitive` and `multisample`. It has a `depth_stencil` field that has been `None` so
-  far.
-- **The `Texture` helper.** Chapter 5 introduced `texture::Texture`, a struct holding a
-  `wgpu::Texture`, a `TextureView` and a `Sampler`, plus constructors such as
-  `from_bytes`. This chapter adds another constructor to the same `impl`.
-- **The render pass.** Chapter 2 set up `begin_render_pass` with a single color
-  attachment. It also has a `depth_stencil_attachment` field, also `None` so far.
-- **`resize`.** The surface is reconfigured when the window changes size, and the camera
-  aspect ratio is updated in the same place.
+- `State` owns the surface, device, queue, `config`, pipeline, buffers and bind groups.
+- `render()` builds one color attachment: the surface view, cleared to a fixed color.
+- `resize()` updates `config` and calls `surface.configure`.
+- The pipeline descriptor has `depth_stencil: None`.
 
-## Theory
+## 8. Theory
 
-### 8.1 The problem: the last draw wins
+### 8.1 Draw order is not depth
 
-Without a depth test, the color attachment works like a plain 2D canvas. The GPU
-rasterizes each triangle to pixels, runs the fragment shader, and writes the result. If a
-later triangle covers the same pixel, it overwrites the earlier value. Draw order alone
-decides what you see.
+There is no depth ordering yet. Each fragment either writes its color over whatever is in
+the attachment or is discarded by blending; with `BlendComponent::REPLACE`, later draws
+always win. A tree drawn last covers a tree drawn first regardless of position.
 
-That is fine for 2D, where you can sort sprites by a z-order you control. In 3D it breaks
-down quickly:
+Sorting draws back to front works for objects but not for pixels: a large object behind a
+small one can still be drawn after it, and a mesh can overlap itself. Ordering has to happen
+per pixel, at the moment a fragment is written.
 
-```
-   camera ──▶        draw far tree first        draw near tree first
-                     ┌──────────────┐           ┌──────────────┐
-                     │   ████       │           │   ████       │
-                     │  ██████      │           │  ██████      │
-                     │   ████       │           │   ████       │
-                     └──────────────┘           └──────────────┘
-                     near tree drawn last       far tree drawn last
-                     = correct                  = far tree paints over near tree
+### 8.2 One depth per pixel
+
+A depth buffer is a second attachment, one value per pixel, storing the depth of the
+closest fragment written so far. Each new fragment compares its depth against the stored
+one and is either written (and replaces the stored depth) or discarded.
+
+```text
+depth buffer            color buffer
+ 0.94  ─  far tree        blue   ← kept: nothing closer yet
+ 0.31  ─  near tree       green  ← kept: 0.31 < 0.94
+ 0.72  ─  middle tree     blue   ← rejected: 0.72 > 0.31
 ```
 
-You could sort objects back to front, but:
+Fragment positions come from the vertex shader's clip-space `z`, so this needs no per-object
+data and no CPU involvement.
 
-- A large object partly behind a small one cannot be ordered correctly as a whole.
-- Objects that overlap *themselves* (a tree's own branches, any concave mesh) have no
-  single correct order.
-- The correct order changes with the camera, so it has to be recomputed every frame.
+### 8.3 The depth test and the compare function
 
-What you actually need is per-pixel ordering, decided at the moment each fragment is
-written. That is what the depth buffer does.
+`depth_compare` decides when a new fragment replaces the stored one. `Less` means "replace
+only if the new depth is smaller", which is what you want when smaller means nearer.
 
-### 8.2 One depth value per pixel
-
-A depth buffer is a second attachment with exactly the same dimensions as the color
-attachment, but one depth value per pixel instead of four color channels:
-
-```
- color attachment (rgba)                depth attachment (one float)
- ┌────┬────┬────┬────┐                 ┌──────┬──────┬──────┬──────┐
- │    │    │    │    │                 │ 1.0  │ 1.0  │ 1.0  │ 1.0  │
- ├────┼────┼────┼────┤                 ├──────┼──────┼──────┼──────┤
- │    │    │    │    │                 │ 1.0  │ 0.42 │ 1.0  │ 1.0  │  ← near tree stored 0.42
- ├────┼────┼────┼────┤                 ├──────┼──────┼──────┼──────┤
- │    │    │    │    │                 │ 1.0  │ 1.0  │ 1.0  │ 1.0  │
- └────┴────┴────┴────┘                 └──────┴──────┴──────┴──────┘
-```
-
-For every fragment the GPU is about to write, the depth test does three things:
-
-1. Read the stored depth for that pixel.
-2. Compare it with the fragment's own depth using the configured **compare function**.
-3. If the fragment passes, write its color **and** its depth. If it fails, discard the
-   fragment: no color write, no depth write.
-
-Smaller depth means closer to the camera, so a "less than" comparison keeps whichever
-surface is nearest. With a buffer cleared to `1.0` (the far plane), the first fragment to
-reach any pixel always passes, and later fragments only pass if they are closer.
-
-This is a fixed-function stage of the pipeline. You do not write it in WGSL, and you do
-not output depth from the fragment shader. The rasterizer already knows each fragment's
-depth from the vertex positions.
-
-### 8.3 Which depth value is compared
-
-The vertex shader outputs a clip-space position. The hardware divides it by its `w`
-component, producing normalized device coordinates (NDC), and interpolates the result
-across the triangle. wgpu's NDC depth range is **0.0 to 1.0**:
-
-| API | NDC z range |
+| Compare function | Writes when new depth is… |
 |---|---|
-| wgpu / WebGPU / D3D | 0.0 (near) … 1.0 (far) |
-| OpenGL | −1.0 (near) … 1.0 (far) |
+| `Less` | smaller than stored (nearer) |
+| `LessEqual` | smaller or equal |
+| `Greater` | larger than stored |
+| `Always` | unconditionally (depth test off) |
 
-That difference is why chapter 6 multiplied the projection matrix by
-`OPENGL_TO_WGPU_MATRIX`: `cgmath::perspective` produces OpenGL-style clip space, and the
-correction maps it into wgpu's range. If you skip it, your depth values are half wrong and
-objects disappear into the near plane.
+A tie (`new == stored`) passes only with `LessEqual`; with `Less` the first fragment wins,
+which is fine for opaque geometry. `Never` and `Always` are useful for debugging: `Always`
+disables the test while keeping the code path.
 
-Depth is also nonlinear in a perspective projection. Most of the precision sits close to
-the camera, so a `znear` that is tiny compared to `zfar` (say `0.0001` and `1000`) spends
-almost all depth bits on the first centimeter and produces z-fighting far away. The
-camera in this chapter uses `znear = 0.1`, `zfar = 100.0`.
+`depth_write_enabled` controls whether the winning fragment writes its depth back. Turning
+it off keeps the buffer read-only, which is useful when depth is pre-filled.
 
-### 8.4 The depth texture is an attachment, not a sampled texture
+The test is fixed-function, but drivers can run it before the fragment shader when the
+shader cannot discard or write depth, skipping hidden fragments entirely. That is an
+optimization you get for free; nothing here configures it.
 
-A depth buffer is a texture with a depth format. Two facts decide how it is used:
+### 8.4 NDC depth is 0..1 here
 
-- It is *rendered into*, so the texture needs the `RENDER_ATTACHMENT` usage.
-- It may be *read later* by a shader (the exercise at the end does this), so it also gets
-  `TEXTURE_BINDING`.
+wgpu follows WebGPU's clip space: after the perspective divide, `z` is in `0..1`, where 0 is
+the near plane. OpenGL uses `-1..1`, which is why the camera matrix includes the
+`OPENGL_TO_WGPU_MATRIX` remap from chapter 6. Clearing the depth buffer to `1.0` sets every
+pixel to "infinitely far", so the first fragment at any depth passes.
 
-The pipeline and the attachment must agree on the format, and the attachment must match
-the color attachment's dimensions. Those are validation rules, not conventions: a
-mismatch is a `wgpu` validation error at draw time, not a wrong-looking image.
+### 8.5 Where the depth texture lives
 
-| Piece | Where it is declared |
-|---|---|
-| Texture format, size, usage | `wgpu::TextureDescriptor` |
-| Which format the pipeline expects | `DepthStencilState::format` |
-| Which texture the pass writes | `RenderPassDepthStencilAttachment::view` |
+The depth buffer is a texture with `RENDER_ATTACHMENT` usage, sized to the surface, and
+attached next to the color attachment in the render pass. It is not sampled during the draw;
+it is written by the rasterizer through the fixed-function depth test. You clear it every
+frame, because last frame's depths describe last frame's geometry. Unlike the color
+attachment, it is never presented.
 
-Keeping the format in one associated constant, `Texture::DEPTH_FORMAT`, is what stops
-those three from drifting apart.
+The format is `Depth32Float`: one 32-bit float per pixel, supported on every backend. The
+texture is a `Texture` in the existing helper, so it comes with a view and a sampler.
 
-### 8.5 Clearing and storing
-
-Each frame starts with stale depth values from the previous frame, so the attachment's
-`load` operation clears it. Clearing to `1.0` means "infinitely far", which no fragment
-can fail to beat.
-
-`store` decides what happens to the depth values when the render pass ends:
-`StoreOp::Store` keeps them (needed if you sample the texture later),
-`StoreOp::Discard` throws them away and can be faster. This chapter stores, because the
-texture is also created with `TEXTURE_BINDING` for later use.
-
-There is no stencil buffer here. Depth and stencil are often packed into one texture, and
-the API has fields for both; `stencil: wgpu::StencilState::default()` and
-`stencil_ops: None` are the "stencil disabled" settings.
-
-### 8.6 Compare functions
-
-The compare function decides when a new fragment replaces the stored one. wgpu exposes
-the full set:
-
-| Variant | New fragment passes when |
-|---|---|
-| `Never` | never |
-| `Less` | new depth < stored depth |
-| `Equal` | new depth == stored depth |
-| `LessEqual` | new depth <= stored depth |
-| `Greater` | new depth > stored depth |
-| `NotEqual` | new depth != stored depth |
-| `GreaterEqual` | new depth >= stored depth |
-| `Always` | always (depth testing effectively off) |
-
-`Less` is what you want for a standard camera looking down −z with the near plane at 0:
-nearer fragments have smaller depth. `LessEqual` is the common choice when you also want
-coplanar surfaces (decals, shadow maps) to pass.
+Float depth has a precision limit. With a near plane of `0.1` and a far plane of `100.0`,
+most of the representable values sit close to the camera, and two coplanar surfaces at a
+distance can compare equal and flicker (z-fighting). Pushing the near plane out to `0.5`
+and the far plane in to `50.0` buys back precision without changing any code in this
+chapter.
 
 ## The code, in order
 
-Only five places change: one new constant and constructor in `texture.rs`, one field on
-`State`, one line in `State::new`, one state in the pipeline descriptor, one line in
-`resize`, and one attachment in `render`. `// ...` marks code from the previous chapter
-that is unchanged.
+All changes are in `texture.rs`, `State`, and the render pass. The shader is untouched.
 
-### 8.7 One format, defined once
-
-`texture.rs`:
+### 8.6 The depth texture constructor
 
 ```rust
 impl Texture {
     pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+    pub fn create_depth_texture(
+        device: &wgpu::Device,
+        config: &wgpu::SurfaceConfiguration,
+        label: &str,
+    ) -> Self {
+        let size = wgpu::Extent3d {
+            width: config.width.max(1),
+            height: config.height.max(1),
+            depth_or_array_layers: 1,
+        };
 ```
 
-- `impl Texture { ... }` — the same `impl` block that holds `from_bytes`; associated items
-  can be spread across as many `impl` blocks as you like.
-- `pub const DEPTH_FORMAT` — an associated constant: `Texture::DEPTH_FORMAT`, no instance
-  needed. This is the Rust form of a `static constexpr` member.
-- `wgpu::TextureFormat::Depth32Float` — 32 bits of floating-point depth per pixel, the
-  format upstream uses throughout. It is not a color format and it is not filterable:
-  depth is read as a depth texture, either directly or through a comparison sampler. It has
-  no sRGB variant; depth is not a color.
-- The constant is used in two places that must agree: the texture descriptor and the
-  pipeline's `DepthStencilState`. Naming it once makes them agree by construction.
+- `pub const DEPTH_FORMAT` — an associated constant; the pipeline reads it too, so the
+  texture and the pipeline cannot disagree. Equivalent to `static constexpr` in a class.
+- The signature mirrors `from_bytes`, but takes `config` instead of image data.
+- `size` — `Extent3d` is width/height/depth-or-layers; a 2D depth texture has one layer.
+- `config.width.max(1)` — `max` is an ordinary method on `u32`; zero-sized textures are
+  invalid, and a minimized window can report width 0.
 
-> **Rust for C++ — associated constants.** `Type::CONST` is resolved at compile time and
-> has no `self`. It is not a global: it belongs to the type, so several types can each have
-> a `DEPTH_FORMAT` without colliding.
-
-### 8.8 The texture, sized to the surface
-
-The constructor takes the device, the current surface configuration and a label. First
-the extent:
+### 8.7 Format, usage, and the view
 
 ```rust
-pub fn create_depth_texture(
-    device: &wgpu::Device,
-    config: &wgpu::SurfaceConfiguration,
-    label: &str,
-) -> Self {
-    let size = wgpu::Extent3d {
-        width: config.width.max(1),
-        height: config.height.max(1),
-        depth_or_array_layers: 1,
-    };
+        let desc = wgpu::TextureDescriptor {
+            label: Some(label),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: Self::DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[Self::DEPTH_FORMAT],
+            texture_binding_view_dimension: None,
+        };
+        let texture = device.create_texture(&desc);
 ```
 
-- `device: &wgpu::Device` — creating a texture only needs the device; uploading pixels
-  would need the queue, but a depth texture starts empty.
-- `config: &wgpu::SurfaceConfiguration` — borrowed, not copied: the function only reads
-  `width` and `height`. `&T` is the C++ `const T&`.
-- `label: &str` — a borrowed string for debug tooling. `&str` is roughly
-  `std::string_view`.
-- `-> Self` — returns a `Texture`; inside `impl Texture`, `Self` means `Texture`.
-- `config.width.max(1)` — `u32::max` is an ordinary method (`std::max(a, b)` in C++).
-  A minimized window can report a width of `0`, and a zero-sized texture is invalid, so
-  the size is clamped to at least one pixel.
-- `depth_or_array_layers: 1` — one layer: a plain 2D texture, not a texture array.
-- `width`/`height` must match the surface texture, because the depth attachment is paired
-  with the color attachment in the same render pass.
+- `format` — `Depth32Float`, from the constant above.
+- `usage` — `RENDER_ATTACHMENT` is required to attach it to a pass; `TEXTURE_BINDING` is
+  only needed if you later sample it. Both are cheap to request.
+- `view_formats` — formats a view of this texture may use; the depth format is repeated so
+  a view can be created with it.
+- `texture_binding_view_dimension: None` — fall back to the texture's own 2D dimension.
+- `mip_level_count: 1` and `sample_count: 1` — no mipmaps, no MSAA.
 
-Next the descriptor and the allocation:
+### 8.8 The sampler and the returned struct
 
 ```rust
-    let desc = wgpu::TextureDescriptor {
-        label: Some(label),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: Self::DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[Self::DEPTH_FORMAT],
-        texture_binding_view_dimension: None,
-    };
-    let texture = device.create_texture(&desc);
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            lod_min_clamp: 0.0,
+            lod_max_clamp: 100.0,
+            ..Default::default()
+        });
 ```
 
-- `label: Some(label)` — labels are `Option<&str>`; `None` is allowed, but a label shows up
-  in validation messages and GPU captures, and this one is cheap.
-- `size` — field-init shorthand for `size: size`, the `Extent3d` built above.
-- `mip_level_count: 1` — depth does not need mipmaps here. One level is enough for testing.
-- `sample_count: 1` — must match the pipeline's `multisample.count` (chapter 3 set it to
-  `1`; MSAA comes later).
-- `dimension: D2` — a 2D texture.
-- `format: Self::DEPTH_FORMAT` — the same constant the pipeline will use.
-- `usage: RENDER_ATTACHMENT | TEXTURE_BINDING` — `TextureUsages` is a bitflags type, so
-  `|` combines flags (the `|` operator is overloaded for it, not bit arithmetic in your
-  code). `RENDER_ATTACHMENT` is required to attach it to a pass; `TEXTURE_BINDING` is only
-  needed if a shader samples it later.
-- `view_formats: &[Self::DEPTH_FORMAT]` — formats that views of this texture are allowed
-  to use. Repeating the texture's own format is allowed and is what upstream does; more
-  interesting values appear when you reinterpret formats, which is not happening here.
-- `texture_binding_view_dimension: None` — use the default view dimension for bindings.
-- `device.create_texture(&desc)` — allocates GPU memory. This is the actual resource
-  creation; everything above was a plain struct.
+- `view` — the attachment handle; a default view covers all mips and layers.
+- `compare: Some(...)` — makes this a *comparison* sampler, used by
+  `textureSampleCompare` when you read depth in a shader. Not needed for the depth test
+  itself.
+- `..Default::default()` — struct update syntax: fill every field not named above from
+  `SamplerDescriptor::default()`. Rust has no designated initializers; this is the idiom.
 
-Then the view and sampler that the `Texture` struct expects (the sampler is abridged: the
-address modes and filters are the same ones chapter 5 used for image textures):
+> **Rust for C++ — struct update syntax.** `SamplerDescriptor { a, ..Default::default() }`
+> is aggregate initialization where the remaining fields come from another value. It moves
+> the base value, then overrides the listed fields.
+
+### 8.9 Creating it with the rest of `State`
 
 ```rust
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        // address modes and filters ...
-        compare: Some(wgpu::CompareFunction::LessEqual),
-        lod_min_clamp: 0.0,
-        lod_max_clamp: 100.0,
-        ..Default::default()
-    });
-
-    Self { texture, view, sampler }
+        let depth_texture =
+            texture::Texture::create_depth_texture(&device, &config, "depth_texture");
 ```
 
-- `create_view` — a view is what attachments and bind groups actually reference; you
-  almost never pass the `Texture` itself. The default descriptor means "all mips, all
-  layers, same format".
-- `create_sampler` — depth *testing* does not need a sampler. It exists because `Texture`
-  holds one and because sampling the depth texture later needs it.
-- `compare: Some(CompareFunction::LessEqual)` — creates a **comparison sampler**, the kind
-  `textureSampleCompare` requires for shadow-map-style lookups. It is not bound to
-  anything yet, so it has no effect on this chapter's output.
-- `lod_min_clamp` / `lod_max_clamp` — the mip range the sampler may read. `0.0..100.0` is
-  effectively "no clamping".
-- `..Default::default()` — struct update syntax: take every field not listed from
-  `SamplerDescriptor::default()`. It is how Rust spells "default arguments" for a struct
-  (C++ designated initializers do not fill the rest automatically).
-- `Self { texture, view, sampler }` — builds the `Texture`; the field names and the local
-  variables match, so the shorthand applies.
+- Must come after `config` exists; the texture copies its width and height.
+- Passed `&device` and `&config`, exactly like the diffuse texture's constructor.
 
-### 8.9 Keep the texture alive in `State`
+### 8.10 Enabling the test in the pipeline
 
 ```rust
-pub struct State {
-    // ...
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: texture::Texture::DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+```
+
+- `format` — the same constant the texture used; a mismatch between attachment and pipeline
+  is a validation error.
+- `depth_write_enabled: Some(true)` — winners write their depth. In wgpu 31 this field is
+  `Option<bool>`: `None` means "use the default", which is off.
+- `depth_compare: Some(CompareFunction::Less)` — nearer fragments replace farther ones.
+- `stencil` — depth and stencil share a texture format; this one has no stencil aspect, so
+  the state is unused.
+- `bias` — depth-value offset for shadow-style artifacts; zero here.
+
+> **Rust for C++ — `Option` fields.** In wgpu 31 these two fields are `Option<T>` because
+> the same struct describes stencil-only pipelines. With a depth format, validation
+> requires both to be `Some`; `None` is not a defaulting mechanism here.
+
+### 8.11 Storing it on `State`
+
+```rust
     depth_texture: texture::Texture,
-    window: Arc<Window>,
-}
 ```
 
-- `depth_texture: texture::Texture` — owns the GPU texture, its view and its sampler.
-  Because it lives in `State`, it lives exactly as long as the application.
-- It must outlive every render pass that references `&self.depth_texture.view`. Storing it
-  in a local in `render` would drop it at the end of the function, and the borrow checker
-  would reject the pass that still points at it.
-- The field is private: only this module touches it. Visibility is per field in Rust.
+- One field, added next to `diffuse_texture` and initialized in `State::new` with
+  `depth_texture` in the struct literal.
+- It owns the texture, view and sampler, so the render pass can borrow `view` and the
+  texture stays alive.
 
-### 8.10 Create it once, before the pipeline
-
-In `State::new`, after the surface configuration exists and next to the other textures:
+### 8.12 Resizing it with the surface
 
 ```rust
-let depth_texture =
-    texture::Texture::create_depth_texture(&device, &config, "depth_texture");
+            self.config.width = width;
+            self.config.height = height;
+            self.surface.configure(&self.device, &self.config);
+            self.camera.aspect = self.config.width as f32 / self.config.height as f32;
+            self.depth_texture =
+                texture::Texture::create_depth_texture(&self.device, &self.config, "depth_texture");
 ```
 
-- `&device`, `&config` — borrows; both outlive the call.
-- `"depth_texture"` — the debug label.
-- The order relative to the pipeline is flexible, but both must happen after `config`,
-  since the texture is sized from it.
-- The result is moved into `State` at the end of `new`, alongside `diffuse_texture`.
+- Update `config` first: the depth texture is built from its width and height.
+- `surface.configure` is unchanged; the depth texture is independent of the swap chain.
+- Recreating the texture drops the old one when the assignment completes; no `delete`.
+- Order matters: configuring the surface after the depth texture would leave the depth
+  attachment at the old size, and the pass fails validation.
 
-### 8.11 Tell the pipeline to test depth
-
-`RenderPipelineDescriptor` gains a `depth_stencil`. It has been `None` up to now:
+### 8.13 Attaching it to the render pass
 
 ```rust
-depth_stencil: Some(wgpu::DepthStencilState {
-    format: texture::Texture::DEPTH_FORMAT,
-    depth_write_enabled: Some(true),
-    depth_compare: Some(wgpu::CompareFunction::Less),
-    stencil: wgpu::StencilState::default(),
-    bias: wgpu::DepthBiasState::default(),
-}),
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_texture.view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
 ```
 
-- `Some(...)` — the field is `Option<DepthStencilState>`; `Some` means "this pipeline uses
-  depth".
-- `format` — must equal the depth attachment's format. Using the shared constant makes
-  that automatic.
-- `depth_write_enabled: Some(true)` — passing fragments store their depth. Turn this off
-  and the buffer keeps the first value written, which breaks later occluders. (It is an
-  `Option` so that the state can also be "not specified", not because `false` is special.)
-- `depth_compare: Some(CompareFunction::Less)` — a fragment passes if it is nearer than
-  what is stored. `Some(...)` needed for the same reason: the field is optional.
-- `stencil: StencilState::default()` — stencil testing disabled: no operations, all masks
-  wide open.
-- `bias: DepthBiasState::default()` — zero bias. Depth bias exists to stop shadow acne
-  when rendering shadow maps; you do not need it yet.
-
-> **Rust for C++ — `Option` fields.** `Option<bool>` and `Option<CompareFunction>` are
-> `std::optional` members. wgpu uses them where the API has a meaningful "unspecified"
-> state. In practice you write `Some(value)` whenever you set the field.
-
-> **Rust for C++ — bitflags.** `TextureUsages` is a newtype over a bit mask with `|`, `&`
-> and `contains` defined. It behaves like a scoped enum with flag operators; you never do
-> the shifting yourself.
-
-### 8.12 Recreate it when the window resizes
-
-The depth texture is sized to the surface, so `resize` must rebuild it:
-
-```rust
-self.config.width = width;
-self.config.height = height;
-self.surface.configure(&self.device, &self.config);
-self.camera.aspect = self.config.width as f32 / self.config.height as f32;
-self.depth_texture =
-    texture::Texture::create_depth_texture(&self.device, &self.config, "depth_texture");
-```
-
-- The `config` assignments come first: the depth texture is built from `config.width` and
-  `config.height`, so recreating it earlier would produce a texture of the old size.
-- `self.surface.configure` reconfigures the swap chain to the new size. Color and depth
-  attachments must match, so the two go together.
-- The camera aspect update is unrelated to depth but lives in the same block from chapter 6.
-- Assigning to `self.depth_texture` drops the old `Texture`. Its `wgpu::Texture` handle is
-  released once the GPU is done with it; there is no manual delete.
-- The whole block is inside `if width > 0 && height > 0`, so a minimized window does not
-  try to create zero-sized resources.
-
-> **Rust for C++ — reassignment drops.** Overwriting a field drops the previous value,
-> like `operator=` on a `std::unique_ptr` member. You do not call a destructor or free the
-> old texture yourself.
-
-### 8.13 Attach it to the render pass
-
-The last change is in `render`, where the pass is created:
-
-```rust
-let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-    label: Some("Render Pass"),
-    color_attachments: &[Some(/* ... */)],
-    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-        view: &self.depth_texture.view,
-        depth_ops: Some(wgpu::Operations {
-            load: wgpu::LoadOp::Clear(1.0),
-            store: wgpu::StoreOp::Store,
-        }),
-        stencil_ops: None,
-    }),
-    // ...
-});
-```
-
-- `view: &self.depth_texture.view` — attachments reference views, and the borrow must live
-  until the pass ends. `self.depth_texture` is borrowed for the duration of the pass, which
-  is why the texture is a field rather than a local.
-- `depth_ops: Some(Operations { ... })` — both load and store are required once you attach
-  a depth texture.
-- `load: LoadOp::Clear(1.0)` — start every frame with all depths at the far plane.
-  `Load` would keep the previous frame's values, which is what you want only when
-  continuing a previous pass in the same frame.
-- `store: StoreOp::Store` — keep the results after the pass. `Discard` is valid and
-  slightly cheaper if nothing will read the texture.
-- `stencil_ops: None` — no stencil attachment content, matching the disabled stencil state
-  in the pipeline.
-- The attachment must have the same dimensions and sample count as the color attachment,
-  or the pass fails validation.
-
-Nothing else changes. The draw calls, bind groups, vertex and instance buffers, and
-`shader.wgsl` are exactly as they were in chapter 7.
+- Added beside `color_attachments` in the existing `RenderPassDescriptor`.
+- `Clear(1.0)` — every pixel starts at the far plane, so any fragment passes `Less`.
+- `store: StoreOp::Store` — keep the depth values after the pass; `Discard` is the cheaper
+  choice if nothing reads them.
+- `stencil_ops: None` — no stencil aspect.
+- The draw calls below it are unchanged: same pipeline, same bind groups, same
+  `draw_indexed`.
 
 ### 8.14 Why the shader does not change
 
-Depth testing reads `@builtin(position)` — the clip-space position the vertex shader
-already writes — and interpolates its z across the triangle in the rasterizer. The
-fragment shader's output is color only; the depth value written is not something you
-compute in WGSL.
+The vertex shader already returns `@builtin(position)`, and that `vec4` carries clip-space
+`z`. The rasterizer divides by `w`, interpolates the depth across each triangle, and
+performs the test against the depth attachment before the fragment shader runs. The
+fragment shader returns only a color, so it never sees the depth value unless you bind the
+texture and sample it yourself.
 
-The only way shader code would change is if you wanted to override the interpolated depth,
-using `@builtin(frag_depth)` as a fragment output. That is for special effects, not for
-ordinary occlusion.
+That is why this chapter is entirely descriptor work: the depth pipeline stage is a fixed
+function, and the shader's existing output already feeds it.
 
 ## Putting it together
 
-The frame now has two attachments that must agree, and the pipeline now declares one of
-them:
-
 ```
- State
- ├── config ──────────────┬──▶ surface.configure()  → color attachment (size A)
- ├── depth_texture ───────┴──▶ depth attachment     (size A, Depth32Float)
- │
- └── render_pipeline
-        depth_stencil.format == Depth32Float   ← must match the attachment
-        depth_compare: Less, write: true
-```
+State::new
+  ├─ create depth texture   (config size, Depth32Float, RENDER_ATTACHMENT)
+  └─ pipeline               depth_stencil: Less + write
 
-Per frame:
-
-```
-RedrawRequested
-  └─ update()                       camera matrices
-  └─ render()
-       ├─ surface.get_current_texture()        color image
-       ├─ begin_render_pass
-       │     color:  Clear(0.1, 0.2, 0.3)      every frame
-       │     depth:  Clear(1.0)                every frame
-       ├─ draw_indexed(0..num_indices, 0, 0..instances)
-       │     per fragment: compare depth → write color + depth, or discard
-       ├─ end pass
-       └─ queue.submit + present
+per frame
+  ├─ acquire surface image
+  ├─ pass: color attachment  + depth attachment (clear depth to 1.0)
+  │    ├─ set pipeline / bind groups / buffers
+  │    └─ draw_indexed   → fragments depth-tested per pixel
+  ├─ submit
+  └─ present
 ```
 
-The depth buffer does not change *which* fragments are generated, only which ones survive
-to write color. Draw order still matters for blending and for equal-depth ties; for opaque
-geometry it no longer changes the visible result.
+The vertex shader still returns `camera.view_proj * model * position`; the rasterizer now
+has a per-pixel depth to compare against.
 
 ## Run it
 
-In the upstream checkout:
-
-```sh
-cd code/beginner/tutorial8-depth
-cargo run
-```
-
-The crate is not copied into this repository; the link at the top of the page points at it.
-
-You should see the same 10×10 field of textured quads as chapter 7, but now the ones
-behind are hidden by the ones in front, at every camera angle. Move with `WASD`/arrows,
-`Space`/`Shift` for up and down, and orbit around the field: the overlap stays correct.
-
-To convince yourself the depth buffer is doing the work, temporarily change
-`depth_compare` to `CompareFunction::Always`. The old draw-order artifacts come back
-immediately. Change it back.
-
-Common failures:
+The grid renders correctly: nearby trees hide the ones behind them, from any camera angle.
+Fly through the grid with WASD; occlusion holds as the camera moves, which a draw-order
+sort would not survive.
 
 | Symptom | Cause |
 |---|---|
-| Validation error: attachment size mismatch | Depth texture not recreated in `resize`, or recreated before `config` was updated |
-| Validation error: format mismatch | Pipeline `format` and texture format differ |
-| Errors only after resizing | `resize` updated `config` but not `depth_texture` |
-| Nothing renders / black screen | `load` set to `Load` with a texture that was never cleared, or depth cleared to `0.0` with `Less` |
-| Depth works, but edges flicker far away | `znear`/`zfar` ratio too extreme for 32-bit depth |
+| Validation error on the depth attachment | Pipeline `format` differs from the texture's, or the texture was sized before `config` was updated. |
+| Whole scene disappears | `Clear(0.0)` with `Less` rejects everything; clear to `1.0`. |
+| Depth order inverted | `Greater` instead of `Less`, or the z remap matrix is missing. |
+| Flicker on resize | Depth texture not recreated in `resize`. |
 
 ## Web notes
 
-- The depth code is identical on the web; `create_depth_texture`, the pipeline state and
-  the attachment are not behind `cfg` in upstream.
-- The differences are the ones from earlier chapters: the `wasm32` path selects the GL
-  backend, uses `Limits::downlevel_webgl2_defaults()` and disables some features. Depth
-  testing itself is core WebGL2.
-- If you later sample the depth texture on the web, remember that depth formats are not
-  filterable: bind it as a depth texture and use the comparison sampler (as created here)
-  with `textureSampleCompare`, not a plain `texture_2d<f32>` with a filtering sampler.
-- The wasm build also routes `State::new` through the event-loop proxy; `resize` and
-  `render` are unchanged.
+- `Depth32Float` is supported on the WebGL2 backend; no separate code path is needed.
+- The wasm build still uses `Backends::GL` and `Limits::downlevel_webgl2_defaults`; neither
+  affects depth.
+- The only `#[cfg]` blocks in this chapter's source are the web event-loop and instance
+  setup from earlier chapters.
 
 ## Exercises
 
-1. **Render the depth buffer.** Since the texture already has `TEXTURE_BINDING`, create a
-   bind group for it and draw a full-screen triangle that samples it, so the screen shows
-   depth as grayscale. Upstream's `texture.rs` also contains
-   `create_depth_texture_non_comparison_sampler` for this case; a comparison sampler
-   cannot be used with a plain `texture_2d<f32>` binding.
-2. **Reverse the test.** Clear depth to `0.0` and set `depth_compare` to `Greater`. Does
-   the scene still render correctly? Which surfaces fight for the same pixels?
-3. **Drop the store.** Change `StoreOp::Store` to `StoreOp::Discard` and run. Nothing
-   visible should change. Explain when it would.
-4. **Break the write.** Set `depth_write_enabled` to `Some(false)`. Predict the result
-   before running: which object wins each pixel now?
+1. **Look at the depth buffer.** Bind the depth texture to a new bind group with a
+   non-comparison sampler and output `textureSample(...)` from the fragment shader. Near
+   geometry should be dark, far geometry light.
+2. **Compare functions.** Switch to `LessEqual` and then `Always`. `Always` restores the
+   chapter 7 artifact, which confirms the test is what fixed it.
+3. **Reverse the clear.** Clear depth to `0.0` and use `Greater`. The image should look the
+   same, with the depth values inverted.
+4. **Store vs discard.** Change `StoreOp::Store` to `Discard`. The image is identical; only
+   later passes that sample depth would notice.
 
 ## What's next
 
-Chapter 9 loads a real model instead of five textured triangles. A loaded mesh has
-thousands of triangles that overlap each other in screen space, so the depth buffer stops
-being a nice-to-have and becomes mandatory: without it, the model's own back faces and
-front faces would paint over each other in index order.
+Model Loading replaces the hard-coded pentagon with a mesh loaded from an OBJ file and a
+texture loaded from disk, keeping the same pipeline and depth setup.
+
+---
 
 [← Previous: Instancing](07-instancing.md) · [Next: Model Loading →](09-models.md)
