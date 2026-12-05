@@ -1,8 +1,6 @@
 # Rust for C++
 
-A reference for the Rust used in this tutorial, written for someone who already programs
-in C++. It is not a language course: it covers the constructs that actually appear in the
-chapters, in the order they tend to appear.
+The Rust this tutorial uses, for readers who already know C++.
 
 ## Bindings are immutable by default
 
@@ -14,11 +12,8 @@ y += 1;
 let x = "five";   // shadowing: a new binding, new type, same name
 ```
 
-There is no uninitialized variable: the compiler requires a value before first use, and
-use-after-move is an error rather than undefined behavior.
-
-Shadowing is not assignment. It is how Rust converts a value in place without inventing
-`foo2` names, and it is scoped like any other binding.
+No uninitialized variables: a value is required before first use, and use-after-move is a
+compile error. Shadowing is a new, scoped binding, not assignment.
 
 ## Types, integers, casts
 
@@ -43,13 +38,10 @@ let b: u64 = a as u64;   // no implicit widening
 let c = a as f32;
 ```
 
-Integer overflow panics in debug builds and wraps in release builds unless you use
-`checked_*`/`wrapping_*`. That difference catches bugs early, but do not rely on either
-behavior for logic.
+Integer overflow panics in debug builds and wraps in release; use `checked_*`/`wrapping_*`
+when it matters.
 
 ## Ownership, moves, borrows
-
-This is the part with no C++ equivalent, and the part that explains most compile errors.
 
 ```rust
 let s = String::from("hi");
@@ -74,16 +66,14 @@ let mut n = 1;
 add_one(&mut n);
 ```
 
-This is why Rust code passes `&self` and `&mut self` everywhere: it is the parameter list
-telling you what the function is allowed to do.
+The parameter list says what a function may do: `&self` reads, `&mut self` writes.
 
 > **C++ habit that does not translate:** returning a reference to a local. In Rust the
 > compiler rejects it. Return the value (it moves, cheaply) or allocate it in an `Arc`.
 
 ## Lifetimes
 
-Usually invisible. A lifetime is the region in which a reference is valid, and the
-compiler infers it. You write them only when a function or struct stores a borrow:
+Inferred; written only when a function or struct stores a borrow:
 
 ```rust
 fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
@@ -95,9 +85,8 @@ struct Parser<'a> {
 }
 ```
 
-`'static` means "valid for the whole program". String literals are `&'static str`. Most
-graphics code avoids stored borrows by using owned handles (`Arc`, `Device`, `Queue`), so
-lifetimes stay out of your way.
+`'static` means valid for the whole program; literals are `&'static str`. Graphics code
+avoids stored borrows by using owned handles.
 
 ## Structs, enums, and matching
 
@@ -111,8 +100,8 @@ enum Light {
 }
 ```
 
-A Rust `enum` is a tagged union: every variant can carry different data. `Option<T>` and
-`Result<T, E>` are ordinary enums from the standard library.
+An `enum` is a tagged union; variants carry different data. `Option` and `Result` are
+ordinary enums.
 
 `match` destructures and must be exhaustive:
 
@@ -130,9 +119,7 @@ match light {
 - `if let Some(x) = opt { }` is a one-arm match; `let Some(x) = opt else { return };` is
   the same for early exit.
 
-Even single-variant enums are used for semantics (`struct` wrappers), and matching is how
-you get at the data. There is no `nullptr`: `Option` is the null, and the compiler makes
-you handle `None`.
+There is no `nullptr`: `Option` is the null, and the compiler makes you handle `None`.
 
 ## Methods and `impl`
 
@@ -150,13 +137,11 @@ impl Camera {
 - No overloading, no default arguments, no constructors. `new` is a convention.
 - `Self` is the type of the `impl` block.
 
-Destructors exist as the `Drop` trait; you rarely implement it, and you never call it
-manually. RAII works the same way it does in C++.
+`Drop` is the destructor trait; RAII works as in C++.
 
 ## Traits and generics
 
-A trait is a set of methods a type can implement — closer to a C++20 concept plus an
-interface than to inheritance. There is no inheritance in Rust.
+A trait is a set of methods — a C++20 concept plus an interface. Rust has no inheritance.
 
 ```rust
 trait Shape {
@@ -197,9 +182,6 @@ fn load(path: &str) -> anyhow::Result<Model> {
   choice for libraries.
 - `panic!` unwinds (or aborts) and is for bugs. It is not catchable in any useful sense.
 
-This is why `main` in this tutorial reads `run().unwrap()`: a failed startup has nowhere
-to return an error to.
-
 ## Modules, crates, visibility
 
 ```rust
@@ -215,8 +197,8 @@ pub use camera::Camera;        // re-export
 - Items are private by default; `pub` is per item, including per field.
 - Paths: `crate::` for the current crate, `super::` for the parent module, `self::` for
   this module.
-- A package can have both a library and binaries. The binary is a separate crate that
-  depends on the library, which is why `main.rs` writes `use tutorial1_window::run;`.
+- A binary is a separate crate depending on its package's library, hence
+  `use tutorial1_window::run;` in `main.rs`.
 
 ## Strings and collections
 
@@ -230,8 +212,7 @@ v.push(4);
 let m: std::collections::HashMap<&str, u32> = HashMap::from([("a", 1)]);
 ```
 
-- Strings are UTF-8 and not null-terminated. Indexing by byte is not allowed; use
-  `chars()`, `bytes()` or slicing with care.
+- UTF-8, not null-terminated; no byte indexing (use `chars()`, `bytes()`, careful slicing).
 - `Vec<T>` grows; `[T; N]` is fixed-size; `&[T]` is a borrowed slice.
 - `wgpu` APIs take `&[u8]` for buffer data and `&str` for labels.
 
@@ -245,9 +226,8 @@ let mut bump = || count += 1;   // closure capturing count by &mut
 bump();
 ```
 
-Iterators are lazy and compile to the same loops you would write. Closures are
-`Fn`/`FnMut`/`FnOnce` depending on how they capture; `move` forces capture by value, which
-matters for threads and async blocks.
+Iterators are lazy and compile to plain loops. Closures are `Fn`/`FnMut`/`FnOnce` by
+capture; `move` forces by-value capture.
 
 ## Smart pointers and interior mutability
 
@@ -260,9 +240,8 @@ matters for threads and async blocks.
 | `RefCell<T>` | runtime-checked `&mut` inside a shared borrow |
 | `Mutex<T>` | `std::mutex` + the data it guards |
 
-`Arc` is what this tutorial uses for the window: shared ownership, cheap clone, and the
-inner value never moves. `RefCell`/`Mutex` exist because the borrow checker is static:
-they move the aliasing check to runtime when you genuinely need shared mutation.
+`Arc` owns the window in this tutorial. `RefCell`/`Mutex` move the aliasing check to
+runtime for shared mutation.
 
 ## Threads and `Send`/`Sync`
 
@@ -290,8 +269,7 @@ async fn make_device() -> anyhow::Result<Device> {
 
 - `async fn` returns a future; nothing runs until it is polled (`.await`, or an executor
   like `pollster::block_on`).
-- No runtime in the standard library. `wgpu` uses this for device requests; on native,
-  `pollster` blocks, on the web the browser drives the future.
+- No runtime in std; `pollster` blocks on native, the browser drives it on the web.
 - `async` is not threads. `.await` yields to the executor, it does not spawn.
 
 ## Macros and attributes
@@ -325,9 +303,6 @@ async fn make_device() -> anyhow::Result<Device> {
 |---|---|---|
 | Immutable binding | `let x = 1;` | `const auto x = 1;` |
 | Mutable binding | `let mut x = 1;` | `auto x = 1;` |
-| Shared ownership | `Arc<T>` | `std::shared_ptr<T>` |
-| Unique ownership | `Box<T>` | `std::unique_ptr<T>` |
-| Maybe-absent | `Option<T>` | `std::optional<T>` / `T*` |
 | Fallible | `Result<T, E>` | exceptions / `expected<T,E>` |
 | Propagate | `expr?` | `try`/`catch` rethrow |
 | Interface | `trait` | abstract class / concept |

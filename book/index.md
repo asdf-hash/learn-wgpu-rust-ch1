@@ -1,36 +1,28 @@
 # Learn Wgpu, the readable way
 
-A rewrite of the [Learn Wgpu](https://sotrh.github.io/learn-wgpu/) tutorial in the style of
-[Learn WebGPU for C++](https://eliemichel.github.io/LearnWebGPU/): **theory first, then
-the code in small pieces, each one explained as you meet it** — never a wall of code
-followed by an after-the-fact summary. Written for readers who know C++ and are new to
-Rust, so Rust syntax gets its own notes throughout.
+A rewrite of [Learn Wgpu](https://sotrh.github.io/learn-wgpu/) in the style of
+[Learn WebGPU for C++](https://eliemichel.github.io/LearnWebGPU/): theory first, then small
+snippets explained line by line. Written for C++ programmers new to Rust.
 
-## The contract every chapter follows
+## The contract
 
-1. **Theory before code.** What the objects are, what the GPU or the OS is doing, and why
-   the API is shaped the way it is — before a single line.
-2. **Code in build order.** Snippets are small, appear in the order you would type them,
-   and each one is followed by a bullet per line or per small group of lines.
-3. **Nothing left as an exercise in reading.** If a line is in the snippet, it is
-   explained.
-4. **Rust for C++ notes.** Ownership, `Option`, traits, `?`, `async`, `Arc`, pattern
-   matching — mapped onto the C++ thing you already know.
-5. **Platform noise kept out of the way.** The walkthrough is native-first. WebAssembly
-   differences get a short section at the end of each chapter instead of `#[cfg]`
-   branches woven through every snippet.
+1. **Theory before code:** concepts first.
+2. **Code in build order**, one bullet per line.
+3. **Every line in a snippet is explained.**
+4. **Rust notes for C++:** ownership, `Option`, traits, `?`, `async`.
+5. **Native-first:** WebAssembly notes at the end of each chapter.
 
 ## Start here
 
-- [How to read this](how-to-read.md) — notation, versions, and what the snippets are.
+- [How to read this](how-to-read.md)
 - [Chapter 1 — Dependencies and the window](beginner/01-window.md)
-- [Rust for C++](rust-for-cpp.md) — the reference page, if you want it up front.
+- [Rust for C++](rust-for-cpp.md)
 
 ## Chapters
 
 ### Beginner
 
-| # | Chapter | What you end up with |
+| # | Chapter | Result |
 |---|---|---|
 | 1 | [Dependencies and the window](beginner/01-window.md) | A window and an event loop |
 | 2 | [The Surface](beginner/02-surface.md) | A GPU device and a cleared window |
@@ -44,7 +36,7 @@ Rust, so Rust syntax gets its own notes throughout.
 
 ### Intermediate
 
-| # | Chapter | What you end up with |
+| # | Chapter | Result |
 |---|---|---|
 | 10 | [Working with Lights](intermediate/10-lighting.md) | Point and directional lighting |
 | 11 | [Normal Mapping](intermediate/11-normals.md) | Surface detail from a texture |
@@ -58,16 +50,11 @@ Rust, so Rust syntax gets its own notes throughout.
 | `wgpu` | **31.0** |
 | `winit` | **0.30** |
 | Rust edition | 2021 |
-| Platform | Windows, macOS, Linux (native path) |
-
-The tutorial tracks current upstream `master`, which moves quickly. When an API changes,
-the chapter's page is what gets updated; the pinned version above is what the code was
-written against.
+| Platform | Windows, macOS, Linux (native) |
 
 ## What this is not
 
-This is not the upstream project and is not affiliated with it. It is a teaching
-rewrite: the code and chapter order come from [Learn Wgpu](https://github.com/sotrh/learn-wgpu)
-(MIT, © Benjamin Hansen), and the explanation structure follows
-[Learn WebGPU for C++](https://github.com/eliemichel/LearnWebGPU) (© Élie Michel).
+Not the upstream project. Code and chapter order come from
+[Learn Wgpu](https://github.com/sotrh/learn-wgpu) (MIT, © Benjamin Hansen); the structure
+follows [Learn WebGPU for C++](https://github.com/eliemichel/LearnWebGPU) (© Élie Michel).
 See [Credits](credits.md).

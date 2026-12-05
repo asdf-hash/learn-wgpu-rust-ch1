@@ -52,4 +52,13 @@ Footer links: `[← Previous](0X-....md) · [Next: ... →](0Y-....md)`.
   `> **Rust for C++ — \`Arc<T>\`**` followed by `> ` lines.
 - Tables are fine for API surfaces and comparisons; keep them narrow.
 - Cross-links use relative paths (`../beginner/04-buffer.md`).
-- Word count: 2,500–5,000 per chapter. Depth comes from explanation, not from padding.
+- Word count: 1,500–3,000 per chapter. Depth comes from explaining each line, not from padding.
+
+## Cutting
+
+- One bullet per line, one clause where possible: `` `&mut self` — mutable borrow; a non-`const` method. ``
+- No previews, no recaps. Do not say what the next section will say, and do not summarize a
+  snippet before the bullets.
+- No motivation paragraphs, metaphors, or "it is worth noting". State the fact.
+- Say it once. If the theory section defined it, the code section refers to it in a clause.
+- Keep the Rust-for-C++ asides, but shorten them to the difference that bites.

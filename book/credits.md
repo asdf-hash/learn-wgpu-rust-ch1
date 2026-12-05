@@ -5,11 +5,9 @@ This site is a teaching rewrite, not an original work.
 ## Where the material comes from
 
 - **[Learn Wgpu](https://github.com/sotrh/learn-wgpu)** by **Benjamin Hansen (sotrh)** —
-  chapter structure, order of topics, and the example code that every page explains.
-  [Read the original](https://sotrh.github.io/learn-wgpu/).
+  chapter structure, topic order, and the example code. [Read the original](https://sotrh.github.io/learn-wgpu/).
 - **[Learn WebGPU for C++](https://github.com/eliemichel/LearnWebGPU)** by **Élie Michel** —
-  the teaching structure this rewrite follows: concept first, then the code in small,
-  explained pieces.
+  the teaching structure: concept first, then small explained pieces.
 
 ## License
 
@@ -39,21 +37,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-The rewritten explanations and the site itself are released under the same MIT terms.
-The `wgpu` and `winit` crates have their own licenses (MIT/Apache-2.0); see their
-repositories.
+The rewritten prose and site are MIT too. `wgpu` and `winit` carry their own licenses.
 
 ## What was changed
 
-- Chapters are reordered: theory before code, then code in build order with a bullet per
-  line, instead of one listing followed by a summary.
-- The walkthrough is native-first. WebAssembly-only branches are collected into a short
-  "Web notes" section at the end of each chapter instead of being interleaved.
-- Rust syntax notes for C++ readers, and a [Rust for C++](rust-for-cpp.md) reference page,
-  were added.
-- The prose was rewritten; the example code is adapted from upstream.
+- Theory before code, then code in build order with a bullet per line.
+- Native-first; WebAssembly branches collected into "Web notes" at the end of each chapter.
+- Rust notes for C++ readers and a [Rust for C++](rust-for-cpp.md) reference page added.
+- Prose rewritten; example code adapted from upstream.
 
 ## Not affiliated
 
-This project is not endorsed by or affiliated with the upstream Learn Wgpu project or its
-author.
+Not affiliated with or endorsed by the upstream project or its author.
