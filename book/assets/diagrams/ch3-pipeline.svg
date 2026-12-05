@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" role="img" aria-labelledby="title desc">
+  <title id="title">Render pipeline stages</title>
+  <desc id="desc">Vertex shader runs per vertex, primitives are assembled and clipped, rasterization produces fragments, the fragment shader runs per fragment, and blending writes the result to the attachment.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, sans-serif; fill: #1f2937; font-size: 14px; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .label { font-size: 11.5px; fill: #475569; }
+      .box { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.5; }
+      .fixed { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.5; }
+      .gpu { fill: #ecfdf5; stroke: #0d9488; stroke-width: 1.5; }
+      .arrow { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+      .frame { fill: none; stroke: #4f46e5; stroke-width: 1.4; stroke-dasharray: 7 5; }
+    </style>
+  </defs>
+
+  <rect class="frame" x="150" y="24" width="330" height="396" rx="12"/>
+  <text class="label" x="166" y="48">the RenderPipeline you build once</text>
+
+  <rect class="box" x="180" y="64" width="270" height="64" rx="8"/>
+  <text x="315" y="90" text-anchor="middle">Vertex shader</text>
+  <text class="sub" x="315" y="108" text-anchor="middle">runs once per vertex</text>
+
+  <rect class="fixed" x="180" y="152" width="270" height="56" rx="8"/>
+  <text x="315" y="176" text-anchor="middle">Primitive assembly + clipping</text>
+  <text class="sub" x="315" y="194" text-anchor="middle">triangles, culling, clip space</text>
+
+  <rect class="fixed" x="180" y="232" width="270" height="56" rx="8"/>
+  <text x="315" y="256" text-anchor="middle">Rasterization</text>
+  <text class="sub" x="315" y="274" text-anchor="middle">triangles become fragments</text>
+
+  <rect class="box" x="180" y="312" width="270" height="64" rx="8"/>
+  <text x="315" y="338" text-anchor="middle">Fragment shader</text>
+  <text class="sub" x="315" y="356" text-anchor="middle">runs once per fragment, returns a color</text>
+
+  <path class="arrow" d="M 315 128 V 146"/>
+  <path class="arrow" d="M 315 208 V 226"/>
+  <path class="arrow" d="M 315 288 V 306"/>
+
+  <rect class="gpu" x="560" y="312" width="270" height="64" rx="8"/>
+  <text x="695" y="338" text-anchor="middle">Blend → attachment</text>
+  <text class="sub" x="695" y="356" text-anchor="middle">depth test, then write the pixel</text>
+  <path class="arrow" d="M 450 344 H 554"/>
+
+  <rect class="gpu" x="560" y="64" width="270" height="56" rx="8"/>
+  <text x="695" y="88" text-anchor="middle">Vertex buffers</text>
+  <text class="sub" x="695" y="106" text-anchor="middle">layout: stride, offset, format</text>
+  <path class="arrow" d="M 554 92 H 500 V 96 H 456"/>
+
+  <rect class="gpu" x="560" y="152" width="270" height="56" rx="8"/>
+  <text x="695" y="176" text-anchor="middle">Bind groups</text>
+  <text class="sub" x="695" y="194" text-anchor="middle">textures, samplers, uniforms</text>
+  <path class="arrow" d="M 554 180 H 480 V 176 H 456" stroke-dasharray="5 4"/>
+
+  <text class="label" x="20" y="440">A pipeline is immutable: shaders + fixed state baked into one object.</text>
+</svg>

@@ -20,6 +20,23 @@
   max-width: 76rem;
 }
 
+/* Figures: diagrams are wide plates, centered, with a small caption. */
+.md-typeset img.diagram {
+  display: block;
+  margin: 1.6rem auto 0.4rem;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.35rem;
+}
+
+.md-typeset .figure-caption {
+  display: block;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--md-default-fg-color--light);
+  margin: 0 0 1.8rem;
+}
+
 /* Keep code readable but compact on narrow screens. */
 .md-typeset pre > code {
   font-size: 0.72rem;

@@ -100,6 +100,10 @@ line.
 floats. An attribute cannot hold more than four components; a matrix is uploaded as
 several attributes, one per column, which is what later chapters do.
 
+![Interleaved vertex data with stride and attribute offsets, feeding an index buffer.](../assets/diagrams/ch4-vertex-buffer.svg){ .diagram }
+
+<span class="figure-caption">Attributes are windows into one interleaved buffer: the same stride, different offsets.</span>
+
 ### 4.4 Indices: sharing vertices between triangles
 
 A pentagon has five corners but three triangles, and the triangles share corners. Written

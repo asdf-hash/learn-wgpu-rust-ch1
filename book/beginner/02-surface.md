@@ -108,6 +108,10 @@ an acquired image without presenting it, that frame never appears — the image 
 into the ring. That is why a window that never presents can look empty even though
 your code "ran fine".
 
+![The frame cycle: acquire an image, render into it, submit, then present it back to the compositor.](../assets/diagrams/ch2-swapchain.svg){ .diagram }
+
+<span class="figure-caption">Acquire, render, submit, present. The surface owns a small pool of images and hands out one per frame.</span>
+
 ### 2.3 Configuration is a contract
 
 A surface does nothing until it is configured. `SurfaceConfiguration` is the contract:

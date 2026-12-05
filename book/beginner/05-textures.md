@@ -140,6 +140,10 @@ one sampler at fixed indices"; any number of groups can satisfy it, and you can 
 group between draws without rebuilding the pipeline. That is how a renderer draws a
 thousand different materials with one pipeline.
 
+![How a bind group layout, a bind group, and a pipeline layout relate, and how WGSL indexes the slots.](../assets/diagrams/ch5-bindgroup.svg){ .diagram }
+
+<span class="figure-caption">The layout declares the slots, the group fills them, and the pipeline layout says which groups the shaders may read.</span>
+
 ### 5.6 Texture coordinates and the y-axis
 
 Texture coordinates are normalized: `(0, 0)` is one corner, `(1, 1)` the opposite one.

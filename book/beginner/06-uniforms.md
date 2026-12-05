@@ -53,6 +53,10 @@ away. A camera is a pair of matrices applied to every vertex before rasterizatio
 The matrix you upload, `view_proj`, is `projection * view`: the view transform is applied
 first, then the projection, because matrix multiplication composes right to left.
 
+![Model, view and projection chain: model space, world space, view space, clip space, then normalized device coordinates.](../assets/diagrams/ch6-mvp.svg){ .diagram }
+
+<span class="figure-caption">Four spaces, three matrices, one division by w.</span>
+
 ### 6.3 What each matrix does
 
 | Matrix | Job | Effect if you omit it |

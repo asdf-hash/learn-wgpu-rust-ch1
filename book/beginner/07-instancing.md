@@ -94,6 +94,10 @@ attributes with an `offset` inside the element, a `shader_location`, and a forma
 shader never learns which buffer an attribute came from: WebGPU links inputs by
 `shader_location`, and the buffer index only matters when you call `set_vertex_buffer`.
 
+![A per-vertex stream and a per-instance stream both feeding the vertex shader in one instanced draw call.](../assets/diagrams/ch7-instancing.svg){ .diagram }
+
+<span class="figure-caption">Two buffers advance at different rates inside a single draw call.</span>
+
 ### 7.4 A matrix does not fit in one attribute
 
 A vertex attribute is at most four 32-bit components (`Float32x4`). A 4×4 `f32` matrix is

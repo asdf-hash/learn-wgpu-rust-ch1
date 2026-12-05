@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" role="img" aria-labelledby="title desc">
+  <title id="title">The swap chain frame cycle</title>
+  <desc id="desc">The surface hands out one image, the render pass draws into it, and present returns it to the compositor, which recycles the images of the swap chain.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, sans-serif; fill: #1f2937; font-size: 14px; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .label { font-size: 11.5px; fill: #475569; }
+      .box { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.5; }
+      .gpu { fill: #ecfdf5; stroke: #0d9488; stroke-width: 1.5; }
+      .arrow { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <text x="20" y="34" class="label">one frame</text>
+
+  <rect class="box" x="20" y="70" width="170" height="72" rx="8"/>
+  <text x="105" y="98" text-anchor="middle">acquire</text>
+  <text class="sub" x="105" y="116" text-anchor="middle">get_current_texture()</text>
+
+  <rect class="box" x="240" y="70" width="170" height="72" rx="8"/>
+  <text x="325" y="98" text-anchor="middle">render</text>
+  <text class="sub" x="325" y="116" text-anchor="middle">pass into that image</text>
+
+  <rect class="box" x="460" y="70" width="170" height="72" rx="8"/>
+  <text x="545" y="98" text-anchor="middle">submit</text>
+  <text class="sub" x="545" y="116" text-anchor="middle">queue.submit(encoder)</text>
+
+  <rect class="gpu" x="680" y="70" width="160" height="72" rx="8"/>
+  <text x="760" y="98" text-anchor="middle">present</text>
+  <text class="sub" x="760" y="116" text-anchor="middle">queue.present()</text>
+
+  <path class="arrow" d="M 190 106 H 234"/>
+  <path class="arrow" d="M 410 106 H 454"/>
+  <path class="arrow" d="M 630 106 H 674"/>
+
+  <rect x="20" y="212" width="820" height="96" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text class="label" x="36" y="236">the swap chain: a small pool of images owned by the surface</text>
+
+  <rect x="40" y="252" width="150" height="40" rx="6" fill="#ffffff" stroke="#4f46e5"/>
+  <text x="115" y="277" text-anchor="middle">image 0</text>
+  <rect x="210" y="252" width="150" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5" stroke-width="2.5"/>
+  <text x="285" y="277" text-anchor="middle">image 1 (acquired)</text>
+  <rect x="380" y="252" width="150" height="40" rx="6" fill="#ffffff" stroke="#4f46e5"/>
+  <text x="455" y="277" text-anchor="middle">image 2</text>
+
+  <path class="arrow" d="M 560 272 H 700" stroke="#0d9488"/>
+  <text class="sub" x="630" y="264" text-anchor="middle">present returns it</text>
+  <text class="sub" x="630" y="292" text-anchor="middle">to the pool</text>
+</svg>

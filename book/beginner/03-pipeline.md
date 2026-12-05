@@ -111,6 +111,10 @@ The vertex shader in this chapter receives no vertex buffer. Instead it reads
 Drawing `0..3` gives indices `0`, `1`, `2`, which the shader turns into three positions.
 That is enough to draw a triangle without uploading any geometry.
 
+![Pipeline stages: vertex shader per vertex, primitive assembly, rasterization, fragment shader per fragment, then blend into the attachment.](../assets/diagrams/ch3-pipeline.svg){ .diagram }
+
+<span class="figure-caption">The stages between the two shaders are configured by the pipeline descriptor, not by code you write.</span>
+
 ### 3.3 Shaders are programs in another language
 
 A shader is not Rust compiled for the CPU. It is source text in a shading language that
