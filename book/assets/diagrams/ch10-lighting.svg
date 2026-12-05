@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-labelledby="t d">
+  <title id="t">Vectors used by the lighting equation</title>
+  <desc id="d">At a surface point, N is the normal, L points at the light, V points at the eye, and H is the normalized sum of L and V used for specular highlights.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, sans-serif; fill: #1f2937; font-size: 13.5px; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .label { font-size: 11.5px; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+      .half { stroke: #c2410c; stroke-width: 1.6; stroke-dasharray: 6 4; fill: none; marker-end: url(#b); }
+    </style>
+  </defs>
+
+  <line x1="120" y1="250" x2="560" y2="250" stroke="#cbd5e1" stroke-width="3"/>
+  <circle cx="330" cy="250" r="6" fill="#1f2937"/>
+
+  <path class="arrow" d="M 330 244 V 90"/>
+  <text x="318" y="80" text-anchor="end">N</text>
+
+  <path class="arrow" d="M 336 242 L 530 120"/>
+  <text x="540" y="116">L (to light)</text>
+
+  <path class="arrow" d="M 324 242 L 150 140"/>
+  <text x="142" y="132" text-anchor="end">V (to eye)</text>
+
+  <path class="half" d="M 338 240 L 470 150"/>
+  <text x="480" y="150" fill="#c2410c">H = normalize(L + V)</text>
+
+  <text class="sub" x="330" y="276" text-anchor="middle">surface point</text>
+
+  <rect x="20" y="292" width="820" height="26" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="430" y="310" text-anchor="middle" class="label">diffuse = max(dot(N, L), 0) · light_color    ·    specular = pow(max(dot(N, H), 0), 32)</text>
+</svg>

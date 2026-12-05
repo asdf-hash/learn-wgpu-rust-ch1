@@ -70,13 +70,17 @@ specular = light.color * pow(max(dot(N, H), 0.0), 32.0)
 
 The exponent is the shininess: 32 gives a small, tight highlight; lower values spread it out.
 
+![The normal, light, view and half vectors at a surface point.](../assets/diagrams/ch10-lighting.svg){ .diagram }
+
+<span class="figure-caption">Light, eye and half vector at one surface point; the normal is per fragment.</span>
+
 ### 10.5 Point, directional, ambient
 
 - **Point light**: position, color; brightness should fall off with distance.
 - **Directional light**: direction only (the sun); no position, no falloff.
 - **Ambient**: no source at all, just a constant.
 
-This chapter implements a point light **without** attenuation. A physical point light divides by distance squared and needs a range cutoff, so it is left as an exercise; upstream's text mentions falloff, the shader does not apply it.
+This chapter implements a point light **without** attenuation. A physical point light divides by distance squared and needs a range cutoff, so it is left as an exercise; the shader below applies no falloff.
 
 ### 10.6 Normals must be rotated too
 
@@ -249,8 +253,8 @@ fn create_render_pipeline(
 ) -> wgpu::RenderPipeline
 ```
 
-- Parameters are the four things that differ between pipelines: layout, color format, depth format, vertex layouts, shader.
-- The body is the `create_render_pipeline` call from chapter 3, unchanged.
+- Parameters are the five things that differ between pipelines: layout, color format, depth format, vertex layouts, shader.
+- The body is the `create_render_pipeline` helper from chapter 9, unchanged.
 
 ```rust
 let light_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -336,11 +340,11 @@ fn to_raw(&self) -> InstanceRaw {
 ```rust
 fn draw_mesh_instanced(
     &mut self,
-    mesh: &'a Mesh,
-    material: &'a Material,
+    mesh: &'b Mesh,
+    material: &'b Material,
     instances: Range<u32>,
-    camera_bind_group: &'a wgpu::BindGroup,
-    light_bind_group: &'a wgpu::BindGroup,
+    camera_bind_group: &'b wgpu::BindGroup,
+    light_bind_group: &'b wgpu::BindGroup,
 ) {
     self.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
     self.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
@@ -470,7 +474,7 @@ return out;
 
 - The four `vec4` attributes rebuild the model matrix column by column.
 - The three `vec3` attributes rebuild the 3×3 normal matrix.
-- `world_normal` is rotated but not normalized; interpolating it across the triangle changes its length, so normalize it in the fragment shader.
+- `world_normal` is rotated but not normalized; interpolation shortens it, which slightly dims angled faces. This shader skips the `normalize`; add one in your own version.
 - `world_position.xyz` is the position the light and camera vectors are measured from.
 
 ### 10.20 The fragment shader

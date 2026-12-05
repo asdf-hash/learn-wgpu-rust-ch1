@@ -12,7 +12,7 @@ a skybox, and sampled for reflections.
 
 - `render` draws into the surface view; `create_render_pipeline` builds every pipeline.
 - `CameraUniform` carries `view_position` and `view_proj`.
-- Lighting happens in tangent space with per-vertex `tangent`/`bitangent`.
+- Lighting happens in world space; vertices carry `tangent`/`bitangent` for the TBN basis.
 - `texture::Texture` wraps a texture, view and sampler.
 - The surface format is the first sRGB format the adapter reports.
 
@@ -22,6 +22,10 @@ a skybox, and sampled for reflections.
 
 8-bit channels store `0.0..=1.0`, so a pixel at brightness 1.0 and one at 100.0 both end up
 white. Lighting still produces values above 1.0; the framebuffer discards them.
+
+![Scene into a floating point target, tone mapped to the surface, with the environment cubemap path.](../assets/diagrams/ch13-hdr.svg){ .diagram }
+
+<span class="figure-caption">Render wide and float, then compress to the 8-bit surface.</span>
 
 ### 13.2 Render wide, then compress
 
@@ -44,8 +48,8 @@ scene ──▶ HdrPipeline texture (Rgba16Float, can store > 1.0)
 ### 13.3 Tone mapping
 
 Tone mapping compresses `0.0..∞` into `0.0..=1.0`. This chapter uses the ACES filmic curve:
-two 3×3 matrices and a rational function, so 4.0 and 40.0 map to different bright colors
-instead of the same white.
+two 3×3 matrices and a rational function, so highlights roll off instead of clipping to
+white.
 
 Exposure belongs here: multiply the HDR color before the curve.
 
@@ -383,7 +387,7 @@ let sky_texture = hdr_loader.from_equirectangular_bytes(
 ```
 
 - `HdrLoader::new` — builds the compute pipeline once.
-- `load_binary` — reads `res/pure-sky.hdr` (native) or fetches it (web).
+- `load_binary` — reads `OUT_DIR/res/pure-sky.hdr` natively, fetches it on the web.
 - `1080` — edge length of each cube face.
 - `?` — decode and GPU work can fail.
 
@@ -498,7 +502,7 @@ fn compute_equirect_to_cubemap(
 
 - `0.1591`, `0.3183` — `1/(2π)` and `1/π`.
 - `textureLoad` — no derivatives in compute, so no `textureSample`.
-- `textureStore(dst, x, y, layer, value)` — writes one texel of one face.
+- `textureStore(dst, coords, layer, value)` — writes one texel of one face.
 
 `FACES` order: +X, −X, +Y, −Y, +Z, −Z, matching the layer order.
 

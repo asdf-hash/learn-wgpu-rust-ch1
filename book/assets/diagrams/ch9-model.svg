@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-labelledby="t d">
+  <title id="t">From mesh file to draw calls</title>
+  <desc id="d">A mesh file parses into a model holding meshes; each mesh has vertex and index data plus a material, which owns textures that become a bind group. One mesh is one draw call.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, sans-serif; fill: #1f2937; font-size: 13.5px; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .label { font-size: 11.5px; fill: #475569; }
+      .box { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.4; }
+      .gpu { fill: #ecfdf5; stroke: #0d9488; stroke-width: 1.4; }
+      .arrow { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    </style>
+  </defs>
+
+  <rect class="gpu" x="24" y="106" width="130" height="72" rx="8"/>
+  <text x="89" y="134" text-anchor="middle">mesh file</text>
+  <text class="sub" x="89" y="152" text-anchor="middle">OBJ + MTL</text>
+
+  <rect class="box" x="200" y="106" width="140" height="72" rx="8"/>
+  <text x="270" y="134" text-anchor="middle">Model</text>
+  <text class="sub" x="270" y="152" text-anchor="middle">meshes: Vec&lt;Mesh&gt;</text>
+
+  <rect class="box" x="386" y="106" width="160" height="72" rx="8"/>
+  <text x="466" y="134" text-anchor="middle">Mesh</text>
+  <text class="sub" x="466" y="152" text-anchor="middle">vertices + indices</text>
+
+  <rect class="box" x="592" y="106" width="160" height="72" rx="8"/>
+  <text x="672" y="134" text-anchor="middle">Material</text>
+  <text class="sub" x="672" y="152" text-anchor="middle">base color, normal map</text>
+
+  <rect class="gpu" x="592" y="222" width="160" height="66" rx="8"/>
+  <text x="672" y="248" text-anchor="middle">bind group</text>
+  <text class="sub" x="672" y="266" text-anchor="middle">textures + sampler</text>
+
+  <rect class="gpu" x="386" y="222" width="160" height="66" rx="8"/>
+  <text x="466" y="248" text-anchor="middle">GPU buffers</text>
+  <text class="sub" x="466" y="266" text-anchor="middle">vertex, index</text>
+
+  <path class="arrow" d="M 154 142 H 194"/>
+  <text class="label" x="174" y="132" text-anchor="middle">tobj</text>
+  <path class="arrow" d="M 340 142 H 380"/>
+  <path class="arrow" d="M 546 142 H 586"/>
+  <path class="arrow" d="M 466 178 V 216"/>
+  <path class="arrow" d="M 672 178 V 216"/>
+
+  <text class="label" x="20" y="44">one Model</text>
+  <text class="label" x="20" y="66">→ N meshes</text>
+  <text class="label" x="20" y="88">→ N draw calls</text>
+  <text class="label" x="470" y="44">materials are shared</text>
+  <text class="label" x="470" y="66">by meshes that use</text>
+  <text class="label" x="470" y="88">the same textures</text>
+</svg>

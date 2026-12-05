@@ -6,7 +6,7 @@
 
 Geometry stops being hardcoded. The crate gains a `model.rs` module (vertex type, mesh,
 material, loading, drawing), a `resources.rs` module (file access), a build script that
-copies assets next to the executable, and a `Model` loaded from `cube.obj`. Each material
+copies assets into Cargo's output directory, and a `Model` loaded from `cube.obj`. Each material
 brings its own texture and bind group. When you are done, the 10×10 grid shows textured
 cubes instead of quads.
 
@@ -35,8 +35,12 @@ f  1/1/1  2/2/1  3/3/1   face: three vertices, each (position/uv/normal) index
 ```
 
 A file may hold several objects and several materials. The `.mtl` file next to it names
-texture files per material. The loader expands this into one vertex struct per index
-triple and a `u32` index list per mesh.
+texture files per material. The loader expands this into one vertex per unique
+position/UV/normal combination and a `u32` index list per mesh.
+
+![A mesh file parsed into a model of meshes, each with a material that becomes a bind group.](../assets/diagrams/ch9-model.svg){ .diagram }
+
+<span class="figure-caption">The file becomes a model of meshes; each mesh draws with its material's bind group.</span>
 
 ### 9.2 Meshes and materials are separate lists
 
@@ -100,6 +104,7 @@ fs_extra = "1.2"
 glob = "0.3"
 ```
 
+- Only the new entries are shown; the dependencies from chapters 1-8 stay.
 - `tobj` parses `.obj`/`.mtl`; the `async` feature allows an async material loader, which
   the web build needs.
 - `build-dependencies` are compiled for the host and run before the crate.
@@ -269,7 +274,7 @@ let (models, obj_materials) = tobj::load_obj_buf_async(
 
 - The reader wraps the OBJ text in a `BufReader`.
 - `triangulate` turns quads and n-gons into triangles.
-- `single_index` emits one index per vertex instead of three separate indices.
+- `single_index` builds one combined index buffer, instead of separate position/UV/normal indices per face corner.
 - The closure loads the referenced `.mtl` through the same `load_string`, which is why it
   is async.
 - The returned material list is itself a `Result`; it is unwrapped with `?` below.
@@ -336,7 +341,8 @@ let vertices = (0..m.mesh.positions.len() / 3)
 
 ### 9.15 Drawing the model
 
-Both methods live in `impl<'a, 'b> DrawModel<'b> for wgpu::RenderPass<'a> where 'b: 'a`.
+The two methods used at draw time live in
+`impl<'a, 'b> DrawModel<'b> for wgpu::RenderPass<'a> where 'b: 'a`.
 The first draws one mesh with one material:
 
 ```rust
@@ -435,7 +441,8 @@ cube.obj ──tobj──▶ meshes ──▶ vertex/index buffers ─┐
 Run the upstream crate from its directory; it needs `res/` and `build.rs`:
 
 ```sh
-cd code/beginner/tutorial9-models
+git clone https://github.com/sotrh/learn-wgpu
+cd learn-wgpu/code/beginner/tutorial9-models
 cargo run
 ```
 
@@ -454,7 +461,7 @@ occluded by the depth buffer.
 
 - No filesystem: `load_string`/`load_binary` use `reqwest` to fetch from the page's
   origin, built by `format_url`. That is why both are `async`.
-- `OUT_DIR` and `build.rs` are irrelevant on wasm; the files are served from `res/`.
+- `OUT_DIR` is not used by the web path; the files are served from `res/`.
 - Extra dependencies: `reqwest` and the `web-sys` `Location` feature.
 - Everything after loading — buffers, materials, drawing — is unchanged.
 

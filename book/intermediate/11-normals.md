@@ -25,7 +25,7 @@ The vector length should be 1, but 8-bit quantisation and texture filtering both
 
 ### 11.2 Tangent space
 
-Vertex normals are in world space. Normal-map texels are in **tangent space**: a coordinate frame attached to the surface, with `+Z` pointing out along the surface normal, `+X` along increasing `u`, and `+Y` along increasing `v`.
+Vertex normals are stored in model space and rotated into world space by the instance normal matrix. Normal-map texels are in **tangent space**: a frame attached to the surface, with `+Z` along the surface normal, `+X` along increasing `u`, and `+Y` along increasing `v`.
 
 This is what makes one brick map reusable on any wall at any orientation: the map says "up and to the right relative to this surface", not "north in the world".
 
@@ -47,6 +47,10 @@ Three unit vectors form the basis:
 - **N** — the vertex normal you already have.
 
 OBJ files do not store T and B, so you derive them from the geometry. glTF and some FBX files do store them.
+
+![A tangent-space normal decoded from a texture and rotated into world space by the TBN basis.](../assets/diagrams/ch11-tbn.svg){ .diagram }
+
+<span class="figure-caption">A direction stored in a texture, rotated into the space the lighting math uses.</span>
 
 ### 11.4 Which direction to transform
 
@@ -196,7 +200,18 @@ The vertex list starts with zeroed tangents:
 ```rust
             let mut vertices = (0..m.mesh.positions.len() / 3)
                 .map(|i| model::ModelVertex {
-                    // position, tex_coords and normal from the OBJ
+                    position: [
+                        m.mesh.positions[i * 3],
+                        m.mesh.positions[i * 3 + 1],
+                        m.mesh.positions[i * 3 + 2],
+                    ],
+                    tex_coords: [m.mesh.texcoords[i * 2], 1.0 - m.mesh.texcoords[i * 2 + 1]],
+                    normal: [
+                        m.mesh.normals[i * 3],
+                        m.mesh.normals[i * 3 + 1],
+                        m.mesh.normals[i * 3 + 2],
+                    ],
+                    // We'll calculate these later
                     tangent: [0.0; 3],
                     bitangent: [0.0; 3],
                 })
@@ -206,7 +221,8 @@ The vertex list starts with zeroed tangents:
             let mut triangles_included = vec![0; vertices.len()];
 ```
 
-- The comment marks fields copied from the OBJ; the snippet is an excerpt of the real initializer.
+- `tex_coords` — `1.0 - v` flips the OBJ UVs to match wgpu's texture coordinates.
+- `tangent`, `bitangent` — zeroed here; the loop below fills them.
 - `triangles_included` — per vertex, how many triangles contributed, used for the average.
 - `indices` is the triangle list: every three entries are one triangle.
 
@@ -240,14 +256,14 @@ The vertex list starts with zeroed tangents:
             let bitangent = (delta_pos2 * delta_uv1.x - delta_pos1 * delta_uv2.x) * -r;
 ```
 
-- `r` — reciprocal of the UV-space determinant; zero for degenerate UVs.
+- `r` — reciprocal of the UV-space determinant; a degenerate UV triangle divides by zero.
 - `tangent`, `bitangent` — the solved basis vectors for this triangle.
-- The negation on `bitangent` — compensates for the `1.0 - v` flip applied to the OBJ UVs and the right-handed basis wgpu expects.
+- The negation on `bitangent` — flips it so right-handed normal maps match wgpu's texture coordinate system.
 
 ```rust
             vertices[c[0] as usize].tangent =
                 (tangent + cgmath::Vector3::from(vertices[c[0] as usize].tangent)).into();
-            // ... c[1] and c[2], and the same four lines for bitangent
+            // ... c[1] and c[2], and the same three lines for bitangent
 
             triangles_included[c[0] as usize] += 1;
             triangles_included[c[1] as usize] += 1;
@@ -327,7 +343,7 @@ struct VertexOutput {
 - `world_position` — still needed for the clip-space position.
 - `tangent_position` — the vertex moved into the surface's frame.
 - `tangent_view_position`, `tangent_light_position` — the same transformation applied to the two points the lighting needs.
-- A `mat3x3` multiplies a `vec3`: no translation is applied, which is correct for directions and positions relative to the surface.
+- A `mat3x3` applies rotation only. The light and eye go through the same rotation, so the differences used for lighting stay consistent.
 
 ### 11.15 Sampling the normal
 

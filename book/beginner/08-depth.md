@@ -43,6 +43,10 @@ depth buffer            color buffer
 Fragment positions come from the vertex shader's clip-space `z`, so this needs no per-object
 data and no CPU involvement.
 
+![Color and depth attachments, and the per-fragment depth test.](../assets/diagrams/ch8-depth.svg){ .diagram }
+
+<span class="figure-caption">Two attachments, one value per pixel; the nearer fragment wins and the farther one is discarded.</span>
+
 ### 8.3 The depth test and the compare function
 
 `depth_compare` decides when a new fragment replaces the stored one. `Less` means "replace
@@ -199,7 +203,7 @@ impl Texture {
 - `format` — the same constant the texture used; a mismatch between attachment and pipeline
   is a validation error.
 - `depth_write_enabled: Some(true)` — winners write their depth. In wgpu 31 this field is
-  `Option<bool>`: `None` means "use the default", which is off.
+  `Option<bool>`, and a depth format makes `Some` mandatory.
 - `depth_compare: Some(CompareFunction::Less)` — nearer fragments replace farther ones.
 - `stencil` — depth and stencil share a texture format; this one has no stencil aspect, so
   the state is unused.
@@ -234,8 +238,8 @@ impl Texture {
 - Update `config` first: the depth texture is built from its width and height.
 - `surface.configure` is unchanged; the depth texture is independent of the swap chain.
 - Recreating the texture drops the old one when the assignment completes; no `delete`.
-- Order matters: configuring the surface after the depth texture would leave the depth
-  attachment at the old size, and the pass fails validation.
+- Order matters: `config` must be updated before the texture is created; the texture
+  copies `config.width` and `config.height`.
 
 ### 8.13 Attaching it to the render pass
 

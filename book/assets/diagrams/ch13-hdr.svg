@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" role="img" aria-labelledby="t d">
+  <title id="t">HDR rendering chain</title>
+  <desc id="d">The scene renders into a floating point texture, a fullscreen pass tone maps it to the 8-bit sRGB surface, and a separate compute pass turns the environment image into a cubemap used by the skybox and reflections.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, sans-serif; fill: #1f2937; font-size: 13.5px; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .label { font-size: 11.5px; fill: #475569; }
+      .box { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.4; }
+      .hdr { fill: #fef3c7; stroke: #b45309; stroke-width: 1.4; }
+      .out { fill: #ecfdf5; stroke: #0d9488; stroke-width: 1.4; }
+      .arrow { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    </style>
+  </defs>
+
+  <text class="label" x="24" y="34">per frame</text>
+
+  <rect class="box" x="24" y="52" width="170" height="70" rx="8"/>
+  <text x="109" y="80" text-anchor="middle">scene pass</text>
+  <text class="sub" x="109" y="98" text-anchor="middle">linear values, no clamp</text>
+
+  <rect class="hdr" x="230" y="52" width="180" height="70" rx="8"/>
+  <text x="320" y="80" text-anchor="middle">Rgba16Float target</text>
+  <text class="sub" x="320" y="98" text-anchor="middle">values above 1.0 survive</text>
+
+  <rect class="box" x="446" y="52" width="170" height="70" rx="8"/>
+  <text x="531" y="80" text-anchor="middle">tonemap pass</text>
+  <text class="sub" x="531" y="98" text-anchor="middle">ACES curve</text>
+
+  <rect class="out" x="652" y="52" width="184" height="70" rx="8"/>
+  <text x="744" y="80" text-anchor="middle">surface</text>
+  <text class="sub" x="744" y="98" text-anchor="middle">8-bit sRGB</text>
+
+  <path class="arrow" d="M 194 87 H 224"/>
+  <path class="arrow" d="M 410 87 H 440"/>
+  <path class="arrow" d="M 616 87 H 646"/>
+
+  <text class="label" x="24" y="180">once at startup</text>
+
+  <rect class="box" x="24" y="198" width="180" height="70" rx="8"/>
+  <text x="114" y="226" text-anchor="middle">equirectangular HDR</text>
+  <text class="sub" x="114" y="244" text-anchor="middle">res/pure-sky.hdr</text>
+
+  <rect class="box" x="246" y="198" width="190" height="70" rx="8"/>
+  <text x="341" y="226" text-anchor="middle">compute pass</text>
+  <text class="sub" x="341" y="244" text-anchor="middle">one equirect sample → cube face</text>
+
+  <rect class="hdr" x="478" y="198" width="170" height="70" rx="8"/>
+  <text x="563" y="226" text-anchor="middle">cubemap</text>
+  <text class="sub" x="563" y="244" text-anchor="middle">6 layers, sampled</text>
+
+  <rect class="out" x="690" y="198" width="146" height="70" rx="8"/>
+  <text x="763" y="226" text-anchor="middle">skybox + reflections</text>
+  <text class="sub" x="763" y="244" text-anchor="middle">same texture, two views</text>
+
+  <path class="arrow" d="M 204 233 H 240"/>
+  <path class="arrow" d="M 436 233 H 472"/>
+  <path class="arrow" d="M 648 233 H 684"/>
+
+  <text class="label" x="24" y="318">Bloom is not part of this chapter's code; it is an exercise that adds a bright-pass and blur between the target and the tonemap.</text>
+</svg>

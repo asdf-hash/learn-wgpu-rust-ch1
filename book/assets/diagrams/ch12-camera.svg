@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" role="img" aria-labelledby="t d">
+  <title id="t">Yaw, pitch, and the path to the view matrix</title>
+  <desc id="d">Yaw rotates around the vertical axis and is unbounded; pitch tilts up and down and is clamped just short of vertical. Inputs update the camera state, which produces the view matrix uploaded each frame.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, sans-serif; fill: #1f2937; font-size: 13.5px; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .label { font-size: 11.5px; fill: #475569; }
+      .box { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.4; }
+      .out { fill: #ecfdf5; stroke: #0d9488; stroke-width: 1.4; }
+      .arrow { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    </style>
+  </defs>
+
+  <circle cx="150" cy="120" r="62" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path class="arrow" d="M 150 120 L 204 84"/>
+  <path d="M 196 76 A 62 62 0 0 1 212 108" fill="none" stroke="#4f46e5" stroke-width="1.8"/>
+  <text class="sub" x="150" y="196" text-anchor="middle">top view</text>
+  <text class="sub" x="150" y="212" text-anchor="middle">yaw: mouse X, unbounded</text>
+
+  <line x1="330" y1="180" x2="560" y2="180" stroke="#cbd5e1" stroke-width="2"/>
+  <path d="M 445 176 A 70 70 0 0 1 500 118" fill="none" stroke="#4f46e5" stroke-width="1.8"/>
+  <path d="M 445 176 A 70 70 0 0 0 500 234" fill="none" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="sub" x="445" y="266" text-anchor="middle">side view</text>
+  <text class="sub" x="445" y="282" text-anchor="middle">pitch: mouse Y, clamped short of ±90°</text>
+
+  <rect class="box" x="600" y="40" width="230" height="54" rx="8"/>
+  <text x="715" y="64" text-anchor="middle">mouse delta</text>
+  <text class="sub" x="715" y="82" text-anchor="middle">yaw and pitch</text>
+
+  <rect class="box" x="600" y="112" width="230" height="54" rx="8"/>
+  <text x="715" y="136" text-anchor="middle">held keys + dt</text>
+  <text class="sub" x="715" y="154" text-anchor="middle">position, in units per second</text>
+
+  <rect class="box" x="600" y="184" width="230" height="54" rx="8"/>
+  <text x="715" y="208" text-anchor="middle">wheel</text>
+  <text class="sub" x="715" y="226" text-anchor="middle">zoom</text>
+
+  <rect class="out" x="600" y="262" width="230" height="54" rx="8"/>
+  <text x="715" y="286" text-anchor="middle">view matrix → uniform</text>
+  <text class="sub" x="715" y="304" text-anchor="middle">uploaded once per frame</text>
+</svg>

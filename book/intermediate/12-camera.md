@@ -35,6 +35,10 @@ length. `look_to_rh` turns that direction into a view matrix.
 Two angles cannot drift out of orthonormality, but they have one singularity: at ±90° pitch the forward vector is parallel to up and the view basis
 collapses. `SAFE_FRAC_PI_2` clamps just short of it.
 
+![Yaw and pitch views, and the input path that ends in the view matrix.](../assets/diagrams/ch12-camera.svg){ .diagram }
+
+<span class="figure-caption">Yaw turns, pitch tilts, and both feed the view matrix uploaded each frame.</span>
+
 ### 12.2 Mouse deltas, not cursor positions
 
 `CursorMoved` positions can be accelerated by the OS, so the same movement maps to
@@ -45,8 +49,7 @@ Device events arrive at the device's polling rate, not the frame rate. The contr
 the latest delta, applies it once per frame, then zeroes it, so two events between frames
 collapse into one; accumulating instead is exercise 1.
 
-Keys and buttons stay on `WindowEvent`: macOS and WebAssembly do not deliver them as
-device events.
+Keys and buttons stay on `WindowEvent`, which every backend delivers.
 
 ### 12.3 Held keys are state, not events
 
@@ -67,7 +70,7 @@ the same code runs twice as fast on a 120 Hz display. Rotation needs `dt` for th
 reason.
 
 `dt` comes from an `Instant`: subtract the previous frame's timestamp, then store the new
-one. Clamp it to survive a long stall without teleporting the camera.
+one. The code does not clamp it, so a long stall makes the camera jump.
 
 ### 12.5 View and projection are separate
 
@@ -110,10 +113,10 @@ pub const OPENGL_TO_WGPU_MATRIX: cgmath::Matrix4<f32> = cgmath::Matrix4::from_co
 );
 ```
 
-- `use cgmath::*` — `Matrix4`, `Vector3`, `Point3`, `Rad`, `Deg` and the traits that give
-  `.normalize()` and `.sin_cos()`.
+- `use cgmath::*` — `Matrix4`, `Vector3`, `Point3`, `Rad`, `Deg`, and the trait behind
+  `.normalize()`.
 - `FRAC_PI_2` — π/2 as an `f32`.
-- `PhysicalPosition` — the pixel variant of `MouseScrollDelta`, see 12.15.
+- `PhysicalPosition` — the pixel variant of `MouseScrollDelta`, see 12.16.
 - `#[rustfmt::skip]` — keeps the columns on four lines, where the structure is visible.
 - `from_cols` — the arguments are columns, not rows.
 - The const is evaluated at compile time; `Matrix4<f32>` is `Copy`, so using it does not
@@ -214,6 +217,7 @@ impl Projection {
     pub fn resize(&mut self, width: u32, height: u32) {
         self.aspect = width as f32 / height as f32;
     }
+}
 ```
 
 - Only `aspect` changes on resize; that is why this is separate.
@@ -298,7 +302,8 @@ pub struct CameraController {
 - `handle_mouse` stores; the frame applies once.
 - winit reports motion as `f64`; `as` converts to `f32`.
 - Two variants: whole lines (wheel) or pixels (trackpad).
-- Negation makes wheel-up move forward; lines are scaled, a notch is not a pixel.
+- `-scroll` flips winit's sign (positive means the content moves down), so wheel-up moves
+  the camera backward; line deltas are halved, pixel deltas are not.
 
 ### 12.17 Integrating movement
 
@@ -332,7 +337,7 @@ pub struct CameraController {
         camera.position.y += (self.amount_up - self.amount_down) * self.speed * dt;
 ```
 
-- `scrollward` is the full look direction; the wheel moves toward what you face.
+- `scrollward` is the full look direction; wheel-up is negative there, so it retreats.
 - Not a zoom: the field of view is unchanged, the camera moves.
 - Scroll is zeroed after use, or it repeats every frame.
 - Vertical movement edits `y` directly, valid only without roll.
@@ -564,7 +569,8 @@ If the view is mirrored or upside down, check the pitch sign and the order of
   feature on wasm.
 - The wasm build creates its `State` asynchronously and sends it back through an
   `EventLoopProxy`; the camera code is unchanged.
-- Mouse motion is delivered on the web build; keys and buttons stay on `WindowEvent`.
+- Input routing is unchanged: the same `device_event` and `window_event` code runs on both
+  targets.
 
 ## Exercises
 
@@ -578,8 +584,8 @@ If the view is mirrored or upside down, check the pitch sign and the order of
 
 ## What's next
 
-[High Dynamic Range Rendering](13-hdr.md) renders into a floating-point target, adds bloom,
-and tone maps the result to the surface.
+[High Dynamic Range Rendering](13-hdr.md) renders into a floating-point target, tone maps
+the result to the surface, and adds a skybox with an HDR environment map.
 
 ---
 
