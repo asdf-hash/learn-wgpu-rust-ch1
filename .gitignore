@@ -1,0 +1,6 @@
+target/
+site/
+.venv/
+.upstream/
+__pycache__/
+*.pyc

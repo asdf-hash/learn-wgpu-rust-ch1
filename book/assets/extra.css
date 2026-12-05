@@ -1,0 +1,31 @@
+/* Asides ("Rust for C++", notes) read as tinted call-outs, not quotes. */
+.md-typeset blockquote {
+  border-left: 0.2rem solid var(--md-accent-fg-color);
+  background-color: var(--md-code-bg-color);
+  color: var(--md-default-fg-color);
+  padding: 0.6rem 0.9rem;
+  margin: 1rem 0;
+}
+
+.md-typeset blockquote p:first-child {
+  margin-top: 0;
+}
+
+.md-typeset blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Long chapter pages benefit from a slightly wider text column. */
+.md-grid {
+  max-width: 76rem;
+}
+
+/* Keep code readable but compact on narrow screens. */
+.md-typeset pre > code {
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.md-typeset code {
+  font-size: 0.78em;
+}
